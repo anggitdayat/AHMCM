@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asset Monitoring - Heavy Equipment Fleet</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.0/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.8)),
+                        url('https://images.unsplash.com/photo-1513475382585-d06e58bcb0e0?ixlib=rb-4.0.3&auto=format&fit=crop&w=2070&q=80') 
+                        no-repeat center center fixed;
+            background-size: cover;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .asset-container {
+            background: rgba(20, 25, 35, 0.97);
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            margin: 20px auto;
+            width: 95%;
+            max-width: 1600px;
+            color: #e0e0e0;
+        }
+        
+        .header {
+            text-align: center;
+            padding: 40px 20px;
+            background: linear-gradient(135deg, #0d47a1 0%, #1565c0 100%);
+            color: white;
+            border-radius: 20px 20px 0 0;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #ff9800, #ff5722);
+        }
+        
+        .company-logo {
+            width: 100px;
+            height: 100px;
+            background: white;
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            padding: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .company-name {
+            font-size: 1.2rem;
+            color: #ff9800;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+        
+        .fleet-status {
+            display: inline-block;
+            padding: 10px 25px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid #4CAF50;
+            border-radius: 30px;
+            font-weight: 600;
+            margin-top: 15px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .navbar {
+            background: rgba(30, 35, 45, 0.95);
+            border-radius: 0;
+            padding: 0 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .navbar-brand {
+            font-weight: bold;
+            color: #ff9800 !important;
+            font-size: 1.3rem;
+        }
+        
+        .nav-link {
+            color: #b0bec5 !important;
+            font-weight: 500;
+            transition: all 0.3s;
+            padding: 10px 20px !important;
+        }
+        
+        .nav-link:hover {
+            color: #ff9800 !important;
+            transform: translateY(-2px);
+        }
+        
+        .fleet-overview {
+            padding: 20px;
+        }
+        
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .summary-card {
+            background: linear-gradient(145deg, #2a2f3d, #1e222e);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            transition: all 0.3s ease;
+            border-top: 4px solid;
+        }
+        
+        .summary-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+        }
+        
+        .summary-card.total {
+            border-top-color: #2196F3;
+        }
+        
+        .summary-card.active {
+            border-top-color: #4CAF50;
+        }
+        
+        .summary-card.maintenance {
+            border-top-color: #FF9800;
+        }
+        
+        .summary-card.idle {
+            border-top-color: #9C27B0;
+        }
+        
+        .summary-card .count {
+            font-size: 3rem;
+            font-weight: 700;
+            color: white;
+            margin: 10px 0;
+        }
+        
+        .summary-card .label {
+            color: #b0bec5;
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .fleet-title {
+            margin: 30px 20px 20px;
+            border-bottom: 2px solid rgba(255, 152, 0, 0.3);
+            padding-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .fleet-title h2 {
+            color: #ff9800;
+            font-size: 1.8rem;
+        }
+        
+        .filters {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .filter-btn {
+            background: rgba(255, 152, 0, 0.1);
+            border: 1px solid rgba(255, 152, 0, 0.3);
+            color: #ff9800;
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .filter-btn.active {
+            background: #ff9800;
+            color: white;
+        }
+        
+        .filter-btn:hover {
+            background: rgba(255, 152, 0, 0.3);
+        }
+        
+        .fleet-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 25px;
+            padding: 20px;
+        }
+        
+        .asset-card {
+            background: linear-gradient(145deg, #2a2f3d, #1e222e);
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+            border-left: 5px solid;
+        }
+        
+        .asset-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
+        }
+        
+        .asset-card.active {
+            border-left-color: #4CAF50;
+        }
+        
+        .asset-card.maintenance {
+            border-left-color: #FF9800;
+        }
+        
+        .asset-card.idle {
+            border-left-color: #9C27B0;
+        }
+        
+        .asset-card.offline {
+            border-left-color: #F44336;
+        }
+        
+        .asset-header {
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.2);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .asset-type {
+            font-size: 2.5rem;
+            color: #ff9800;
+        }
+        
+        .asset-status {
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .status-active {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4CAF50;
+            border: 1px solid #4CAF50;
+        }
+        
+        .status-maintenance {
+            background: rgba(255, 152, 0, 0.2);
+            color: #FF9800;
+            border: 1px solid #FF9800;
+        }
+        
+        .status-idle {
+            background: rgba(156, 39, 176, 0.2);
+            color: #9C27B0;
+            border: 1px solid #9C27B0;
+        }
+        
+        .status-offline {
+            background: rgba(244, 67, 54, 0.2);
+            color: #F44336;
+            border: 1px solid #F44336;
+        }
+        
+        .asset-body {
+            padding: 20px;
+        }
+        
+        .asset-name {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: white;
+            margin-bottom: 5px;
+        }
+        
+        .asset-id {
+            color: #90a4ae;
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+        }
+        
+        .asset-specs {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .spec-item {
+            background: rgba(40, 45, 60, 0.7);
+            padding: 12px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        .spec-label {
+            color: #90a4ae;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+        
+        .spec-value {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: white;
+        }
+        
+        .spec-unit {
+            font-size: 0.9rem;
+            color: #78909c;
+        }
+        
+        .asset-details {
+            background: rgba(40, 45, 60, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+        }
+        
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+        
+        .detail-label {
+            color: #b0bec5;
+        }
+        
+        .detail-value {
+            color: white;
+            font-weight: 500;
+        }
+        
+        .asset-footer {
+            padding: 15px 20px;
+            background: rgba(0, 0, 0, 0.2);
+            border-top: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .btn-track {
+            background: #ff9800;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        
+        .btn-track:hover {
+            background: #ff5722;
+            color: white;
+            text-decoration: none;
+            transform: translateY(-2px);
+        }
+        
+        .btn-details {
+            background: transparent;
+            color: #2196F3;
+            border: 1px solid #2196F3;
+            padding: 8px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .btn-details:hover {
+            background: rgba(33, 150, 243, 0.1);
+        }
+        
+        .mini-map-container {
+            height: 200px;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 15px;
+            position: relative;
+        }
+        
+        .mini-map {
+            height: 100%;
+            width: 100%;
+        }
+        
+        .location-overlay {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 0.85rem;
+        }
+        
+        .footer {
+            text-align: center;
+            color: #78909c;
+            font-size: 0.9rem;
+            padding: 20px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            margin-top: 30px;
+        }
+        
+        .asset-icon {
+            width: 60px;
+            height: 60px;
+            background: rgba(255, 152, 0, 0.1);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            color: #ff9800;
+            margin: 0 auto 15px;
+        }
+        
+        .utilization-chart {
+            height: 10px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 5px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        
+        .utilization-bar {
+            height: 100%;
+            border-radius: 5px;
+        }
+        
+        .utilization-high {
+            background: linear-gradient(90deg, #4CAF50, #8BC34A);
+        }
+        
+        .utilization-medium {
+            background: linear-gradient(90deg, #FF9800, #FFC107);
+        }
+        
+        .utilization-low {
+            background: linear-gradient(90deg, #F44336, #FF5722);
+        }
+        
+        @media (max-width: 1200px) {
+            .fleet-grid {
+                grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .fleet-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .filters {
+                flex-wrap: wrap;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="asset-container">
+        <header class="header">
+            <div class="company-logo">
+                <i class="fas fa-hard-hat" style="font-size: 3rem; color: #0d47a1;"></i>
+            </div>
+            <h1><i class="fas fa-tractor"></i> HEAVY EQUIPMENT FLEET MONITORING</h1>
+            <div class="company-name">PT. BANGUN JAYA KONSTRUKSI</div>
+            <p class="lead">Real-time Asset Tracking & Performance Management System</p>
+            <div class="fleet-status">
+                <i class="fas fa-satellite-dish"></i> LIVE MONITORING ACTIVE | FLEET SIZE: 18 UNITS
+            </div>
+        </header>
+
+        <nav class="navbar navbar-expand-lg">
+            <a class="navbar-brand" href="#"><i class="fas fa-tractor"></i> ASSET TRACKER PRO</a>
+            <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav">
+                <i class="fas fa-bars text-white"></i>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ml-auto">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="index.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="maps.html"><i class="fas fa-map-marked-alt"></i> Live Maps</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="fuel.html"><i class="fas fa-gas-pump"></i> Fuel Management</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="maintenance.html"><i class="fas fa-tools"></i> Maintenance</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="reports.html"><i class="fas fa-chart-bar"></i> Reports</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="settings.html"><i class="fas fa-cog"></i> Settings</a>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+
+        <div class="fleet-overview">
+            <div class="summary-cards">
+                <div class="summary-card total">
+                    <div class="asset-icon">
+                        <i class="fas fa-hard-hat"></i>
+                    </div>
+                    <div class="count" id="totalAssets">18</div>
+                    <div class="label">Total Assets</div>
+                </div>
+                
+                <div class="summary-card active">
+                    <div class="asset-icon">
+                        <i class="fas fa-play-circle"></i>
+                    </div>
+                    <div class="count" id="activeAssets">12</div>
+                    <div class="label">Active Now</div>
+                </div>
+                
+                <div class="summary-card maintenance">
+                    <div class="asset-icon">
+                        <i class="fas fa-tools"></i>
+                    </div>
+                    <div class="count" id="maintenanceAssets">4</div>
+                    <div class="label">Under Maintenance</div>
+                </div>
+                
+                <div class="summary-card idle">
+                    <div class="asset-icon">
+                        <i class="fas fa-pause-circle"></i>
+                    </div>
+                    <div class="count" id="idleAssets">2</div>
+                    <div class="label">Idle/Standby</div>
+                </div>
+            </div>
+            
+            <div class="fleet-title">
+                <h2><i class="fas fa-list"></i> FLEET ASSETS</h2>
+                <div class="filters">
+                    <div class="filter-btn active" data-filter="all">All Assets</div>
+                    <div class="filter-btn" data-filter="active">Active</div>
+                    <div class="filter-btn" data-filter="excavator">Excavators</div>
+                    <div class="filter-btn" data-filter="crane">Cranes</div>
+                    <div class="filter-btn" data-filter="maintenance">Maintenance</div>
+                </div>
+            </div>
+            
+            <div class="fleet-grid" id="assetGrid">
+                <!-- Asset cards will be populated by JavaScript -->
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>HEAVY EQUIPMENT FLEET MONITORING SYSTEM | Version 3.2 | © 2026 PT. Bangun Jaya Konstruksi</p>
+            <p>Last Update: <span id="lastUpdate">Loading...</span> | Total Operating Hours: <span id="totalHours">24,856.7</span> HM</p>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.9.3/dist/umd/popper.min.js"></script>
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.0/js/bootstrap.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // Sample asset data for the company
+        const fleetAssets = [
+            {
+                id: "EQP-001",
+                name: "Excavator Komatsu PC200",
+                type: "excavator",
+                status: "active",
+                hours: 2,845.7,
+                fuel: 68,
+                location: "Site A - Excavation Zone",
+                operator: "Budi Santoso",
+                lastUpdate: "10:25 AM",
+                utilization: 85,
+                engineHours: 8,425,
+                purchaseDate: "2023-03-15",
+                gps: [-6.2088, 106.8456]
+            },
+            {
+                id: "EQP-002",
+                name: "Bulldozer Caterpillar D6",
+                type: "bulldozer",
+                status: "active",
+                hours: 1,892.3,
+                fuel: 42,
+                location: "Site B - Leveling Area",
+                operator: "Agus Wijaya",
+                lastUpdate: "10:18 AM",
+                utilization: 72,
+                engineHours: 5,230,
+                purchaseDate: "2023-06-22",
+                gps: [-6.2095, 106.8448]
+            },
+            {
+                id: "EQP-003",
+                name: "Tower Crane Liebherr 200",
+                type: "crane",
+                status: "maintenance",
+                hours: 3,145.7,
+                fuel: 85,
+                location: "Maintenance Workshop",
+                operator: "N/A",
+                lastUpdate: "Yesterday",
+                utilization: 0,
+                engineHours: 4,890,
+                purchaseDate: "2022-11-05",
+                gps: [-6.2079, 106.8463]
+            },
+            {
+                id: "EQP-004",
+                name: "Wheel Loader Volvo L120",
+                type: "loader",
+                status: "active",
+                hours: 1,545.2,
+                fuel: 34,
+                location: "Material Yard",
+                operator: "Rudi Hartono",
+                lastUpdate: "10:32 AM",
+                utilization: 65,
+                engineHours: 3,420,
+                purchaseDate: "2023-08-14",
+                gps: [-6.2102, 106.8470]
+            },
+            {
+                id: "EQP-005",
+                name: "Dump Truck Hino 500",
+                type: "truck",
+                status: "active",
+                hours: 4,248.9,
+                fuel: 56,
+                location: "Access Road to Site C",
+                operator: "Surya Adi",
+                lastUpdate: "10:30 AM",
+                utilization: 92,
+                engineHours: 12,450,
+                purchaseDate: "2022-05-30",
+                gps: [-6.2050, 106.8430]
+            },
+            {
+                id: "EQP-006",
+                name: "Motor Grader Komatsu GD825",
+                type: "grader",
+                status: "idle",
+                hours: 892.1,
+                fuel: 78,
+                location: "Equipment Yard",
+                operator: "N/A",
+                lastUpdate: "2 hours ago",
+                utilization: 25,
+                engineHours: 2,150,
+                purchaseDate: "2023-10-10",
+                gps: [-6.2110, 106.8420]
+            },
+            {
+                id: "EQP-007",
+                name: "Excavator Hitachi ZX350",
+                type: "excavator",
+                status: "active",
+                hours: 1,245.5,
+                fuel: 45,
+                location: "Site C - Foundation Work",
+                operator: "Joko Prasetyo",
+                lastUpdate: "10:28 AM",
+                utilization: 78,
+                engineHours: 3,890,
+                purchaseDate: "2023-12-03",
+                gps: [-6.2070, 106.8485]
+            },
+            {
+                id: "EQP-008",
+                name: "Concrete Pump Putzmeister 38M",
+                type: "pump",
+                status: "maintenance",
+                hours: 567.8,
+                fuel: 90,
+                location: "Service Center",
+                operator: "N/A",
+                lastUpdate: "3 days ago",
+                utilization: 0,
+                engineHours: 1,240,
+                purchaseDate: "2024-01-20",
+                gps: [-6.2120, 106.8490]
+            },
+            {
+                id: "EQP-009",
+                name: "Mobile Crane Tadano 50T",
+                type: "crane",
+                status: "active",
+                hours: 1,987.6,
+                fuel: 62,
+                location: "Site A - Steel Erection",
+                operator: "Dedi Supriyadi",
+                lastUpdate: "10:22 AM",
+                utilization: 88,
+                engineHours: 4,560,
+                purchaseDate: "2023-04-18",
+                gps: [-6.2080, 106.8440]
+            },
+            {
+                id: "EQP-010",
+                name: "Vibro Roller Sakai SW850",
+                type: "roller",
+                status: "idle",
+                hours: 723.4,
+                fuel: 82,
+                location: "Parking Area",
+                operator: "N/A",
+                lastUpdate: "5 hours ago",
+                utilization: 15,
+                engineHours: 1,890,
+                purchaseDate: "2023-09-12",
+                gps: [-6.2105, 106.8410]
+            },
+            {
+                id: "EQP-011",
+                name: "Excavator Kobelco SK210",
+                type: "excavator",
+                status: "active",
+                hours: 2,456.3,
+                fuel: 38,
+                location: "Site B - Drainage Work",
+                operator: "Andi Setiawan",
+                lastUpdate: "10:35 AM",
+                utilization: 81,
+                engineHours: 5,670,
+                purchaseDate: "2023-02-28",
+                gps: [-6.2090, 106.8465]
+            },
+            {
+                id: "EQP-012",
+                name: "Asphalt Paver Volvo P8820",
+                type: "paver",
+                status: "maintenance",
+                hours: 1,034.7,
+                fuel: 75,
+                location: "Workshop Area",
+                operator: "N/A",
+                lastUpdate: "Yesterday",
+                utilization: 0,
+                engineHours: 2,340,
+                purchaseDate: "2023-07-25",
+                gps: [-6.2130, 106.8450]
+            }
+        ];
+
+        // Function to render asset cards
+        function renderAssets(filter = 'all') {
+            const assetGrid = document.getElementById('assetGrid');
+            assetGrid.innerHTML = '';
+            
+            let filteredAssets = fleetAssets;
+            
+            if (filter !== 'all') {
+                if (filter === 'active') {
+                    filteredAssets = fleetAssets.filter(asset => asset.status === 'active');
+                } else if (filter === 'maintenance') {
+                    filteredAssets = fleetAssets.filter(asset => asset.status === 'maintenance');
+                } else {
+                    filteredAssets = fleetAssets.filter(asset => asset.type === filter);
+                }
+            }
+            
+            filteredAssets.forEach(asset => {
+                // Get icon based on type
+                let icon = 'fa-tractor';
+                if (asset.type === 'excavator') icon = 'fa-digging';
+                if (asset.type === 'crane') icon = 'fa-arrow-up';
+                if (asset.type === 'loader') icon = 'fa-truck-loading';
+                if (asset.type === 'truck') icon = 'fa-truck';
+                if (asset.type === 'grader') icon = 'fa-road';
+                if (asset.type === 'pump') icon = 'fa-oil-can';
+                if (asset.type === 'roller') icon = 'fa-compress-alt';
+                if (asset.type === 'paver') icon = 'fa-layer-group';
+                
+                // Get status class and text
+                let statusClass = 'status-active';
+                let statusText = 'Active';
+                if (asset.status === 'maintenance') {
+                    statusClass = 'status-maintenance';
+                    statusText = 'Maintenance';
+                } else if (asset.status === 'idle') {
+                    statusClass = 'status-idle';
+                    statusText = 'Idle';
+                } else if (asset.status === 'offline') {
+                    statusClass = 'status-offline';
+                    statusText = 'Offline';
+                }
+                
+                // Get utilization class
+                let utilizationClass = 'utilization-high';
+                if (asset.utilization < 50) {
+                    utilizationClass = 'utilization-low';
+                } else if (asset.utilization < 75) {
+                    utilizationClass = 'utilization-medium';
+                }
+                
+                const assetCard = document.createElement('div');
+                assetCard.className = `asset-card ${asset.status}`;
+                assetCard.innerHTML = `
+                    <div class="asset-header">
+                        <div class="asset-type">
+                            <i class="fas ${icon}"></i>
+                        </div>
+                        <div class="asset-status ${statusClass}">
+                            ${statusText}
+                        </div>
+                    </div>
+                    <div class="asset-body">
+                        <div class="asset-name">${asset.name}</div>
+                        <div class="asset-id">${asset.id} | ${asset.type.toUpperCase()}</div>
+                        
+                        <div class="asset-specs">
+                            <div class="spec-item">
+                                <div class="spec-label">Operating Hours</div>
+                                <div class="spec-value">${asset.hours.toLocaleString('en-US', {minimumFractionDigits: 1, maximumFractionDigits: 1})}<span class="spec-unit"> HM</span></div>
+                            </div>
+                            <div class="spec-item">
+                                <div class="spec-label">Fuel Level</div>
+                                <div class="spec-value">${asset.fuel}<span class="spec-unit">%</span></div>
+                                <div class="utilization-chart">
+                                    <div class="utilization-bar ${utilizationClass}" style="width: ${asset.utilization}%"></div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="asset-details">
+                            <div class="detail-row">
+                                <span class="detail-label"><i class="fas fa-map-marker-alt"></i> Location</span>
+                                <span class="detail-value">${asset.location}</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label"><i class="fas fa-user-hard-hat"></i> Operator</span>
+                                <span class="detail-value">${asset.operator}</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label"><i class="fas fa-clock"></i> Last Update</span>
+                                <span class="detail-value">${asset.lastUpdate}</span>
+                            </div>
+                        </div>
+                        
+                        <div class="mini-map-container">
+                            <div class="mini-map" id="map-${asset.id}"></div>
+                            <div class="location-overlay">
+                                <i class="fas fa-satellite"></i> GPS: ${asset.gps[0].toFixed(4)}°, ${asset.gps[1].toFixed(4)}°
+                            </div>
+                        </div>
+                    </div>
+                    <div class="asset-footer">
+                        <a href="maps.html?asset=${asset.id}" class="btn-track">
+                            <i class="fas fa-crosshairs"></i> Track Live
+                        </a>
+                        <button class="btn-details" onclick="showAssetDetails('${asset.id}')">
+                            <i class="fas fa-info-circle"></i> Details
+                        </button>
+                    </div>
+                `;
+                
+                assetGrid.appendChild(assetCard);
+                
+                // Initialize mini map for this asset
+                setTimeout(() => {
+                    const map = L.map(`map-${asset.id}`).setView(asset.gps, 16);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '© OpenStreetMap contributors'
+                    }).addTo(map);
+                    
+                    let markerColor = '#4CAF50';
+                    if (asset.status === 'maintenance') markerColor = '#FF9800';
+                    if (asset.status === 'idle') markerColor = '#9C27B0';
+                    
+                    L.circleMarker(asset.gps, {
+                        color: markerColor,
+                        fillColor: markerColor,
+                        fillOpacity: 0.8,
+                        radius: 8
+                    }).addTo(map).bindPopup(`<b>${asset.name}</b><br>${asset.location}`);
+                }, 100);
+            });
+            
+            // Update summary counts
+            updateSummaryCounts();
+        }
+        
+        // Function to update summary counts
+        function updateSummaryCounts() {
+            const total = fleetAssets.length;
+            const active = fleetAssets.filter(a => a.status === 'active').length;
+            const maintenance = fleetAssets.filter(a => a.status === 'maintenance').length;
+            const idle = fleetAssets.filter(a => a.status === 'idle').length;
+            
+            document.getElementById('totalAssets').textContent = total;
+            document.getElementById('activeAssets').textContent = active;
+            document.getElementById('maintenanceAssets').textContent = maintenance;
+            document.getElementById('idleAssets').textContent = idle;
+            
+            // Update total hours
+            const totalHours = fleetAssets.reduce((sum, asset) => sum + asset.hours, 0);
+            document.getElementById('totalHours').textContent = totalHours.toLocaleString('en-US', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+        }
+        
+        // Function to show asset details
+        function showAssetDetails(assetId) {
+            const asset = fleetAssets.find(a => a.id === assetId);
+            if (asset) {
+                alert(`Asset Details:\n\n` +
+                      `Name: ${asset.name}\n` +
+                      `ID: ${assetId}\n` +
+                      `Type: ${asset.type}\n` +
+                      `Status: ${asset.status}\n` +
+                      `Operating Hours: ${asset.hours.toLocaleString()} HM\n` +
+                      `Engine Hours: ${asset.engineHours.toLocaleString()} HM\n` +
+                      `Fuel Level: ${asset.fuel}%\n` +
+                      `Utilization: ${asset.utilization}%\n` +
+                      `Location: ${asset.location}\n` +
+                      `Operator: ${asset.operator}\n` +
+                      `Purchase Date: ${asset.purchaseDate}\n` +
+                      `Last Update: ${asset.lastUpdate}`);
+            }
+        }
+        
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            // Render all assets initially
+            renderAssets('all');
+            
+            // Setup filter buttons
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const filter = this.getAttribute('data-filter');
+                    
+                    // Update active button
+                    document.querySelectorAll('.filter-btn').forEach(b => {
+                        b.classList.remove('active');
+                    });
+                    this.classList.add('active');
+                    
+                    // Render filtered assets
+                    renderAssets(filter);
+                });
+            });
+            
+            // Update time
+            function updateTime() {
+                const now = new Date();
+                document.getElementById('lastUpdate').textContent = 
+                    now.toLocaleString('en-US', { 
+                        hour12: false,
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+            }
+            
+            updateTime();
+            setInterval(updateTime, 1000);
+            
+            // Simulate real-time updates (in a real app, this would come from an API)
+            setInterval(() => {
+                // Randomly update some assets
+                fleetAssets.forEach(asset => {
+                    if (asset.status === 'active' && Math.random() > 0.7) {
+                        // Simulate small changes in hours and fuel
+                        asset.hours += 0.01;
+                        asset.fuel = Math.max(5, asset.fuel - 0.1);
+                        
+                        // Update last update time
+                        const now = new Date();
+                        const hours = now.getHours().toString().padStart(2, '0');
+                        const minutes = now.getMinutes().toString().padStart(2, '0');
+                        asset.lastUpdate = `${hours}:${minutes}`;
+                    }
+                });
+                
+                // Re-render if we're showing all assets
+                if (document.querySelector('.filter-btn.active').getAttribute('data-filter') === 'all') {
+                    renderAssets('all');
+                }
+            }, 10000);
+        });
+    </script>
+</body>
+</html>

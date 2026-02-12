@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Equipment Maps</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.0/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.Default.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: #1a1a2e;
+            color: #e0e0e0;
+        }
+        
+        .maps-container {
+            max-width: 100%;
+            margin: 0;
+        }
+        
+        .maps-header {
+            background: linear-gradient(135deg, #16213e 0%, #0f3460 100%);
+            color: white;
+            padding: 25px;
+            border-bottom: 4px solid #ff9800;
+        }
+        
+        .maps-header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+        }
+        
+        .back-button {
+            position: absolute;
+            top: 25px;
+            left: 25px;
+        }
+        
+        #fullMap {
+            height: calc(100vh - 200px);
+            width: 100%;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        
+        .map-controls {
+            position: absolute;
+            top: 150px;
+            right: 20px;
+            z-index: 1000;
+            background: rgba(30, 35, 45, 0.9);
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            width: 300px;
+        }
+        
+        .equipment-sidebar {
+            position: absolute;
+            top: 150px;
+            left: 20px;
+            z-index: 1000;
+            background: rgba(30, 35, 45, 0.95);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            width: 320px;
+            max-height: calc(100vh - 200px);
+            overflow-y: auto;
+        }
+        
+        .equipment-card {
+            background: rgba(40, 45, 60, 0.8);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-left: 4px solid #ff9800;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .equipment-card:hover {
+            background: rgba(50, 55, 70, 0.9);
+            transform: translateX(5px);
+        }
+        
+        .equipment-card.active {
+            background: rgba(255, 152, 0, 0.2);
+            border-left-color: #ff5722;
+        }
+        
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 10px;
+        }
+        
+        .map-legend {
+            background: rgba(30, 35, 45, 0.9);
+            padding: 15px;
+            border-radius: 10px;
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 10px;
+            border: 2px solid white;
+        }
+        
+        .tracking-info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(30, 35, 45, 0.9);
+            padding: 15px;
+            border-radius: 10px;
+            z-index: 1000;
+            width: 300px;
+        }
+        
+        .route-controls {
+            margin-top: 15px;
+        }
+        
+        .custom-marker {
+            background: #ff9800;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            border: 3px solid white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+        
+        .leaflet-popup-content {
+            color: #333;
+        }
+        
+        @media (max-width: 768px) {
+            .map-controls,
+            .equipment-sidebar,
+            .tracking-info {
+                position: relative;
+                width: 100%;
+                margin: 10px 0;
+                top: auto;
+                left: auto;
+                right: auto;
+                bottom: auto;
+            }
+            
+            #fullMap {
+                height: 400px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="maps-container">
+        <header class="maps-header text-center">
+            <a href="index.html" class="btn btn-outline-warning back-button">
+                <i class="fas fa-arrow-left"></i> Back to Dashboard
+            </a>
+            <h1><i class="fas fa-map-marked-alt"></i> LIVE EQUIPMENT TRACKING MAP</h1>
+            <p class="lead">Real-time GPS Tracking & Geofencing</p>
+        </header>
+
+        <div class="equipment-sidebar">
+            <h4><i class="fas fa-hard-hat"></i> Active Equipment</h4>
+            <div class="equipment-card active" data-id="EQP-001">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="status-indicator" style="background: #4CAF50;"></span>
+                        <strong>Excavator EX-200</strong>
+                    </div>
+                    <span class="badge badge-warning">1,248.5 HM</span>
+                </div>
+                <small class="text-muted">ID: EQP-001 | Speed: 0 km/h</small>
+                <div class="mt-2">
+                    <small><i class="fas fa-map-marker-alt"></i> Zone A-12</small><br>
+                    <small><i class="fas fa-gas-pump"></i> Fuel: 68%</small>
+                </div>
+            </div>
+            
+            <div class="equipment-card" data-id="EQP-002">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="status-indicator" style="background: #FF9800;"></span>
+                        <strong>Bulldozer BD-85</strong>
+                    </div>
+                    <span class="badge badge-warning">892.3 HM</span>
+                </div>
+                <small class="text-muted">ID: EQP-002 | Speed: 0 km/h</small>
+                <div class="mt-2">
+                    <small><i class="fas fa-map-marker-alt"></i> Maintenance Bay</small><br>
+                    <small><i class="fas fa-gas-pump"></i> Fuel: 42%</small>
+                </div>
+            </div>
+            
+            <div class="equipment-card" data-id="EQP-003">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="status-indicator" style="background: #F44336;"></span>
+                        <strong>Crane C-150</strong>
+                    </div>
+                    <span class="badge badge-warning">2,145.7 HM</span>
+                </div>
+                <small class="text-muted">ID: EQP-003 | Speed: 0 km/h</small>
+                <div class="mt-2">
+                    <small><i class="fas fa-map-marker-alt"></i> Storage Yard</small><br>
+                    <small><i class="fas fa-gas-pump"></i> Fuel: 85%</small>
+                </div>
+            </div>
+            
+            <div class="equipment-card" data-id="EQP-004">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="status-indicator" style="background: #4CAF50;"></span>
+                        <strong>Loader L-120</strong>
+                    </div>
+                    <span class="badge badge-warning">1,045.2 HM</span>
+                </div>
+                <small class="text-muted">ID: EQP-004 | Speed: 5.2 km/h</small>
+                <div class="mt-2">
+                    <small><i class="fas fa-map-marker-alt"></i> Zone B-8</small><br>
+                    <small><i class="fas fa-gas-pump"></i> Fuel: 34%</small>
+                </div>
+            </div>
+            
+            <div class="equipment-card" data-id="EQP-005">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="status-indicator" style="background: #4CAF50;"></span>
+                        <strong>Dump Truck DT-50</strong>
+                    </div>
+                    <span class="badge badge-warning">3,248.9 HM</span>
+                </div>
+                <small class="text-muted">ID: EQP-005 | Speed: 25.7 km/h</small>
+                <div class="mt-2">
+                    <small><i class="fas fa-map-marker-alt"></i> Access Road</small><br>
+                    <small><i class="fas fa-gas-pump"></i> Fuel: 56%</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="map-controls">
+            <h5><i class="fas fa-sliders-h"></i> Map Controls</h5>
+            <div class="form-group mt-3">
+                <label>Map Layer:</label>
+                <select class="form-control bg-dark text-white" id="mapLayer">
+                    <option value="streets">Streets</option>
+                    <option value="satellite">Satellite</option>
+                    <option value="terrain">Terrain</option>
+                    <option value="hybrid">Hybrid</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Track History (hours):</label>
+                <input type="range" class="form-control-range" id="trackRange" min="1" max="24" value="6">
+                <small class="text-muted" id="trackLabel">Showing last 6 hours</small>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="showGeofence" checked>
+                <label class="form-check-label" for="showGeofence">
+                    Show Geofence Zones
+                </label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="showRoutes" checked>
+                <label class="form-check-label" for="showRoutes">
+                    Show Movement Paths
+                </label>
+            </div>
+            <button class="btn btn-warning btn-block mt-3" id="centerMap">
+                <i class="fas fa-crosshairs"></i> Center on Equipment
+            </button>
+        </div>
+
+        <div id="fullMap"></div>
+
+        <div class="map-legend">
+            <h6><i class="fas fa-key"></i> Legend</h6>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #4CAF50;"></div>
+                <span>Active Equipment</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #FF9800;"></div>
+                <span>Maintenance Mode</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #F44336;"></div>
+                <span>Offline/Idle</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #2196F3; border-radius: 0;"></div>
+                <span>Geofence Zones</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #9C27B0; border-radius: 0; width: 20px; height: 5px;"></div>
+                <span>Movement Path</span>
+            </div>
+        </div>
+
+        <div class="tracking-info">
+            <h5><i class="fas fa-satellite-dish"></i> Live Tracking</h5>
+            <div id="selectedEquipment">
+                <p>Select equipment for details</p>
+            </div>
+            <div class="route-controls">
+                <button class="btn btn-sm btn-outline-info mr-2" id="playRoute">
+                    <i class="fas fa-play"></i> Play Route
+                </button>
+                <button class="btn btn-sm btn-outline-warning" id="exportRoute">
+                    <i class="fas fa-download"></i> Export Data
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.9.3/dist/umd/popper.min.js"></script>
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.0/js/bootstrap.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+    
+    <script>
+        // Initialize map
+        const map = L.map('fullMap').setView([-6.2088, 106.8456], 14);
+        
+        // Define different tile layers
+        const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+        });
+        
+        const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: '© Esri',
+            maxZoom: 19
+        });
+        
+        const terrainLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenTopoMap',
+            maxZoom: 17
+        });
+        
+        // Add default layer
+        streetLayer.addTo(map);
+        
+        // Define equipment data
+        const equipmentData = {
+            'EQP-001': {
+                name: 'Excavator EX-200',
+                position: [-6.2088, 106.8456],
+                status: 'active',
+                fuel: 68,
+                hours: 1248.5,
+                speed: 0,
+                type: 'excavator',
+                lastUpdate: '2026-01-23 14:30:00',
+                history: [
+                    [-6.2090, 106.8450],
+                    [-6.2085, 106.8452],
+                    [-6.2088, 106.8456]
+                ]
+            },
+            'EQP-002': {
+                name: 'Bulldozer BD-85',
+                position: [-6.2095, 106.8448],
+                status: 'maintenance',
+                fuel: 42,
+                hours: 892.3,
+                speed: 0,
+                type: 'bulldozer',
+                lastUpdate: '2026-01-23 13:45:00'
+            },
+            'EQP-003': {
+                name: 'Crane C-150',
+                position: [-6.2079, 106.8463],
+                status: 'offline',
+                fuel: 85,
+                hours: 2145.7,
+                speed: 0,
+                type: 'crane',
+                lastUpdate: '2026-01-23 12:15:00'
+            },
+            'EQP-004': {
+                name: 'Loader L-120',
+                position: [-6.2102, 106.8470],
+                status: 'active',
+                fuel: 34,
+                hours: 1045.2,
+                speed: 5.2,
+                type: 'loader',
+                lastUpdate: '2026-01-23 14:28:00'
+            },
+            'EQP-005': {
+                name: 'Dump Truck DT-50',
+                position: [-6.2050, 106.8430],
+                status: 'active',
+                fuel: 56,
+                hours: 3248.9,
+                speed: 25.7,
+                type: 'truck',
+                lastUpdate: '2026-01-23 14:32:00',
+                history: [
+                    [-6.2080, 106.8420],
+                    [-6.2065, 106.8425],
+                    [-6.2050, 106.8430]
+                ]
+            }
+        };
+        
+        // Create marker cluster
+        const markers = L.markerClusterGroup();
+        
+        // Add equipment markers
+        Object.keys(equipmentData).forEach(id => {
+            const eq = equipmentData[id];
+            let iconColor = '#4CAF50';
+            let iconHtml = '<i class="fas fa-hard-hat"></i>';
+            
+            if (eq.status === 'maintenance') iconColor = '#FF9800';
+            if (eq.status === 'offline') iconColor = '#F44336';
+            
+            if (eq.type === 'excavator') iconHtml = '<i class="fas fa-digging"></i>';
+            if (eq.type === 'bulldozer') iconHtml = '<i class="fas fa-tractor"></i>';
+            if (eq.type === 'crane') iconHtml = '<i class="fas fa-arrow-up"></i>';
+            if (eq.type === 'loader') iconHtml = '<i class="fas fa-truck-loading"></i>';
+            if (eq.type === 'truck') iconHtml = '<i class="fas fa-truck"></i>';
+            
+            const customIcon = L.divIcon({
+                html: `<div style="background:${iconColor};color:white;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid white;box-shadow:0 0 15px rgba(0,0,0,0.5);font-size:18px;">${iconHtml}</div>`,
+                className: 'custom-marker',
+                iconSize: [40, 40],
+                iconAnchor: [20, 20]
+            });
+            
+            const marker = L.marker(eq.position, { 
+                icon: customIcon,
+                equipmentId: id
+            });
+            
+            marker.bindPopup(`
+                <div style="min-width:250px;">
+                    <h5>${eq.name}</h5>
+                    <p><strong>ID:</strong> ${id}</p>
+                    <p><strong>Status:</strong> <span style="color:${iconColor}">${eq.status.toUpperCase()}</span></p>
+                    <p><strong>Operating Hours:</strong> ${eq.hours} HM</p>
+                    <p><strong>Fuel Level:</strong> ${eq.fuel}%</p>
+                    <p><strong>Speed:</strong> ${eq.speed} km/h</p>
+                    <p><strong>Last Update:</strong> ${eq.lastUpdate}</p>
+                    <button class="btn btn-sm btn-warning w-100 mt-2" onclick="focusEquipment('${id}')">
+                        <i class="fas fa-crosshairs"></i> Track This Equipment
+                    </button>
+                </div>
+            `);
+            
+            markers.addLayer(marker);
+        });
+        
+        map.addLayer(markers);
+        
+        // Add geofence zones
+        const geofenceZones = {
+            'Construction Site': [
+                [-6.2100, 106.8430],
+                [-6.2100, 106.8480],
+                [-6.2070, 106.8480],
+                [-6.2070, 106.8430]
+            ],
+            'Material Storage': [
+                [-6.2095, 106.8460],
+                [-6.2095, 106.8470],
+                [-6.2085, 106.8470],
+                [-6.2085, 106.8460]
+            ],
+            'Maintenance Area': [
+                [-6.2090, 106.8435],
+                [-6.2090, 106.8445],
+                [-6.2080, 106.8445],
+                [-6.2080, 106.8435]
+            ]
+        };
+        
+        Object.keys(geofenceZones).forEach(zoneName => {
+            const zone = geofenceZones[zoneName];
+            L.polygon(zone, {
+                color: '#2196F3',
+                weight: 2,
+                fillColor: '#2196F3',
+                fillOpacity: 0.1
+            }).addTo(map).bindPopup(`<b>${zoneName}</b><br>Geofenced Area`);
+        });
+        
+        // Add movement paths for equipment with history
+        Object.keys(equipmentData).forEach(id => {
+            const eq = equipmentData[id];
+            if (eq.history && eq.history.length > 1) {
+                L.polyline(eq.history, {
+                    color: '#9C27B0',
+                    weight: 3,
+                    opacity: 0.7,
+                    dashArray: '10, 10'
+                }).addTo(map).bindPopup(`${eq.name} Movement Path`);
+            }
+        });
+        
+        // Map control functions
+        document.getElementById('mapLayer').addEventListener('change', function(e) {
+            const layer = e.target.value;
+            map.eachLayer(function(l) {
+                if (l instanceof L.TileLayer) {
+                    map.removeLayer(l);
+                }
+            });
+            
+            switch(layer) {
+                case 'satellite':
+                    satelliteLayer.addTo(map);
+                    break;
+                case 'terrain':
+                    terrainLayer.addTo(map);
+                    break;
+                default:
+                    streetLayer.addTo(map);
+            }
+            
+            markers.addTo(map);
+        });
+        
+        document.getElementById('trackRange').addEventListener('input', function(e) {
+            const hours = e.target.value;
+            document.getElementById('trackLabel').textContent = `Showing last ${hours} hours`;
+        });
+        
+        document.getElementById('centerMap').addEventListener('click', function() {
+            map.setView([-6.2088, 106.8456], 15);
+        });
+        
+        // Equipment card click handlers
+        document.querySelectorAll('.equipment-card').forEach(card => {
+            card.addEventListener('click', function() {
+                const equipmentId = this.getAttribute('data-id');
+                focusEquipment(equipmentId);
+                
+                // Update active state
+                document.querySelectorAll('.equipment-card').forEach(c => {
+                    c.classList.remove('active');
+                });
+                this.classList.add('active');
+                
+                // Update tracking info
+                updateTrackingInfo(equipmentId);
+            });
+        });
+        
+        function focusEquipment(equipmentId) {
+            const eq = equipmentData[equipmentId];
+            if (eq) {
+                map.setView(eq.position, 16);
+                
+                // Open popup
+                markers.eachLayer(function(layer) {
+                    if (layer.options.equipmentId === equipmentId) {
+                        layer.openPopup();
+                    }
+                });
+            }
+        }
+        
+        function updateTrackingInfo(equipmentId) {
+            const eq = equipmentData[equipmentId];
+            if (!eq) return;
+            
+            const infoDiv = document.getElementById('selectedEquipment');
+            infoDiv.innerHTML = `
+                <h6>${eq.name}</h6>
+                <p><strong>Location:</strong> ${eq.position[0].toFixed(4)}, ${eq.position[1].toFixed(4)}</p>
+                <p><strong>Status:</strong> ${eq.status}</p>
+                <p><strong>Fuel:</strong> ${eq.fuel}% | <strong>Speed:</strong> ${eq.speed} km/h</p>
+                <p><strong>Last Update:</strong> ${eq.lastUpdate}</p>
+            `;
+        }
+        
+        // Simulate live updates
+        setInterval(() => {
+            // Move equipment EQP-005 slightly
+            const eq5 = equipmentData['EQP-005'];
+            if (eq5 && eq5.status === 'active') {
+                eq5.position[0] += 0.0001 * (Math.random() - 0.5);
+                eq5.position[1] += 0.0001 * (Math.random() - 0.5);
+                
+                // Update marker position
+                markers.eachLayer(function(layer) {
+                    if (layer.options.equipmentId === 'EQP-005') {
+                        layer.setLatLng(eq5.position);
+                    }
+                });
+            }
+        }, 3000);
+        
+        // Initialize with first equipment selected
+        updateTrackingInfo('EQP-001');
+    </script>
+</body>
+</html>
